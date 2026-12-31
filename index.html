@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام الدوام والحضور (GPS)</title>
+  <meta name="theme-color" content="#0d2b45" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="الدوام (GPS)" />
+  <link id="faviconLink" rel="icon" type="image/png" sizes="180x180" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" />
+  <link id="manifestLink" rel="manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap');
+    * { box-sizing: border-box; font-family: 'Cairo', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #f1f5f9; color: #0f172a; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .pulse-ring { animation: pulseRing 1.8s infinite; }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-5">
+  <div class="max-w-md mx-auto space-y-4 pb-10">
+
+    <!-- الهيدر -->
+    <header class="bg-[#0d2b45] text-white rounded-3xl p-3.5 sm:p-4 shadow-lg border-b-4 border-[#e68a00] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-2xl bg-[#e68a00] flex items-center justify-center text-lg shadow shrink-0">📍</div>
+        <div class="min-w-0">
+          <h1 class="text-xs sm:text-sm font-black leading-tight truncate">نظام الدوام (GPS)</h1>
+          <div class="flex items-center gap-1.5 mt-0.5 min-w-0 flex-wrap">
+            <p id="liveDate" class="text-[10px] text-blue-100 font-bold whitespace-nowrap shrink-0">---</p>
+            <span class="inline-flex items-center gap-1 text-[9px] font-bold text-blue-100 shrink-0">
+              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="syncStatus">محلي</span>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="liveClock" dir="ltr" class="bg-slate-900/50 border border-white/15 px-2 py-1 rounded-xl text-[11px] font-black text-amber-300">
+          00:00
+        </div>
+        <button id="btnOpenSettings" type="button" aria-label="الإعدادات" class="w-8 h-8 rounded-xl bg-slate-900/50 hover:bg-slate-900/80 border border-white/15 flex items-center justify-center text-sm transition">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- حالة الموقع والمراقبة -->
+    <section class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm text-center space-y-3">
+      <div>
+        <h2 id="statusTitle" class="text-base font-black text-[#0d2b45]">المراقبة متوقفة</h2>
+        <p id="statusDesc" class="text-xs text-slate-500 font-bold mt-1">شغّل مراقبة الـ GPS للتسجيل التلقائي عند الدخول والخروج</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2 text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-slate-500 font-bold">المسافة للمحل</div>
+          <div id="distanceText" class="text-sm font-black text-[#0d2b45] mt-0.5">-- متر</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button id="btnToggleWatch" type="button" class="flex-1 bg-[#0d2b45] hover:bg-[#163d5f] text-white font-black py-3 rounded-2xl text-xs shadow transition">
+          ▶️ تشغيل المراقبة التلقائية
+        </button>
+        <button id="btnManualCheck" type="button" class="flex-1 bg-[#e68a00] hover:bg-[#cc7a00] text-slate-950 font-black py-3 rounded-2xl text-xs shadow transition">
+          ✍️ تسجيل يدوي
+        </button>
+      </div>
+    </section>
+
+    <!-- حاسبة الراتب والساعات والأوفر تايم -->
+    <section class="bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-black text-[#0d2b45]">💰 حاسبة الراتب</h3>
+        <span id="liveSalaryBadge" class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">محدّث الآن</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-slate-500 font-bold mb-0.5">أجر الساعة</div>
+          <div id="hourlyRateText" class="text-sm font-black text-[#0d2b45]">0.00</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-slate-500 font-bold mb-0.5">أجر اليوم</div>
+          <div id="dailyRateText" class="text-sm font-black text-[#e68a00]">0.00</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-slate-500 font-bold mb-0.5">مستحق اليوم</div>
+          <div id="todayEarnedText" class="text-sm font-black text-emerald-700">0.00</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-center text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-slate-500 font-bold mb-0.5">إجمالي ساعات الشهر</div>
+          <div id="totalWorkedHoursText" class="text-sm font-black text-[#0d2b45]">0 س 0 د</div>
+        </div>
+        <div class="bg-orange-50 border border-orange-200 rounded-2xl p-2.5">
+          <div class="text-[11px] text-orange-700 font-bold mb-0.5">أوفر تايم الشهر (إضافي)</div>
+          <div id="overtimeHoursText" class="text-sm font-black text-orange-700">0 س 0 د</div>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-l from-[#0d2b45] to-[#163d5f] text-white rounded-2xl p-3 flex items-center justify-between shadow-sm">
+        <div>
+          <div class="text-[11px] text-blue-100 font-bold">مستحق الراتب لحد الآن</div>
+          <div id="earnedSoFarSubText" class="text-[10px] text-amber-300 font-bold mt-0.5">إجمالي الساعات × أجر الساعة</div>
+        </div>
+        <div id="earnedSoFarText" class="text-lg font-black text-amber-300" dir="ltr">0.00</div>
+      </div>
+    </section>
+
+    <!-- سجل الحضور والانصراف -->
+    <section class="bg-white border border-slate-200 rounded-3xl p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-black text-[#0d2b45]">🗂️ سجل الحضور والانصراف</h3>
+        <button id="btnClearLog" type="button" class="text-[11px] font-bold text-rose-600 hover:underline">مسح السجل</button>
+      </div>
+      <div id="logsContainer" class="space-y-2 text-xs">
+        <div class="text-center text-slate-400 py-5 font-bold">لا توجد سجلات حضور بعد.</div>
+      </div>
+    </section>
+
+    <!-- صفحة الإعدادات المستقلة -->
+    <section id="settingsPage" class="hidden fixed inset-0 bg-[#f1f5f9] z-50 overflow-y-auto p-3 sm:p-5">
+      <div class="max-w-md mx-auto space-y-4 pb-10">
+        <header class="bg-[#0d2b45] text-white rounded-3xl p-4 shadow-lg border-b-4 border-[#e68a00] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">⚙️</span>
+            <h2 class="text-base font-black">إعدادات المحل والموظف</h2>
+          </div>
+          <button id="btnCloseSettings" type="button" class="bg-slate-900/50 hover:bg-slate-900/80 border border-white/15 px-3.5 py-2 rounded-xl text-xs font-black text-amber-300 transition">
+            ← رجوع
+          </button>
+        </header>
+
+        <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-[#0d2b45]">بيانات الموقع والحساب</h3>
+            <div class="flex items-center gap-1.5">
+              <button id="btnEditCoords" type="button" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-[#0d2b45] border border-slate-300 px-2.5 py-0.5 rounded-full transition">
+                ✏️ تعديل
+              </button>
+              <span id="storeSavedBadge" class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">محفوظ ✓</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label for="empNameInput" class="block font-bold text-slate-600 mb-1">اسم الموظف</label>
+              <input id="empNameInput" type="text" value="أمير" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800" />
+            </div>
+            <div>
+              <label for="radiusSelect" class="block font-bold text-slate-600 mb-1">نطاق القبول (متر)</label>
+              <select id="radiusSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800">
+                <option value="25">25 متر</option>
+                <option value="50" selected>50 متر</option>
+                <option value="100">100 متر</option>
+                <option value="200">200 متر</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="coordsText" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold" dir="ltr">
+            Saved Store GPS: 30.162880, 31.640440
+          </div>
+
+          <button id="btnSetStore" type="button" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 rounded-2xl text-xs shadow transition">
+            📌 تحديث الموقع المحفوظ (GPS)
+          </button>
+
+          <div class="border-t border-slate-200 pt-3 space-y-2">
+            <h4 class="text-xs font-black text-[#0d2b45]">💰 إعدادات الراتب والدوام</h4>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label for="monthlySalaryInput" class="block font-bold text-slate-600 mb-1">الراتب الشهري</label>
+                <input id="monthlySalaryInput" type="number" min="0" step="50" value="8500" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-black text-slate-800 text-center" />
+              </div>
+              <div>
+                <label for="workDaysInput" class="block font-bold text-slate-600 mb-1">أيام الشهر</label>
+                <input id="workDaysInput" type="number" min="1" max="31" value="26" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-black text-slate-800 text-center" />
+              </div>
+              <div>
+                <label for="workHoursInput" class="block font-bold text-slate-600 mb-1">ساعات اليوم</label>
+                <input id="workHoursInput" type="number" min="1" max="24" step="0.5" value="10" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-black text-slate-800 text-center" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- نافذة تعديل السجل -->
+    <div id="editLogModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-white border border-slate-200 rounded-3xl p-5 space-y-3 shadow-2xl">
+        <h3 class="text-base font-black text-[#0d2b45] text-center">تعديل سجل الحضور</h3>
+        <div class="space-y-2 text-xs">
+          <div>
+            <label for="editLogType" class="block font-bold text-slate-600 mb-1">الحركة</label>
+            <select id="editLogType" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+              <option value="in">🟢 حضور (دخول)</option>
+              <option value="out">🟠 انصراف (خروج)</option>
+            </select>
+          </div>
+          <div>
+            <label for="editLogDate" class="block font-bold text-slate-600 mb-1">التاريخ</label>
+            <input id="editLogDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800" />
+          </div>
+          <div>
+            <label for="editLogTime" class="block font-bold text-slate-600 mb-1">الوقت</label>
+            <input id="editLogTime" type="time" step="60" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 text-left" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btnSaveLogEdit" type="button" class="flex-1 bg-[#0d2b45] text-white font-black text-xs py-2.5 rounded-xl">حفظ</button>
+          <button id="btnCancelLogEdit" type="button" class="flex-1 bg-slate-100 text-slate-600 font-bold text-xs py-2.5 rounded-xl">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- نافذة تعديل إحداثيات الموقع المحفوظ -->
+    <div id="editCoordsModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-white border border-slate-200 rounded-3xl p-5 space-y-3 shadow-2xl">
+        <h3 class="text-base font-black text-[#0d2b45] text-center">تعديل بيانات الموقع المحفوظ</h3>
+        <div class="space-y-2 text-xs">
+          <div>
+            <label for="editLatInput" class="block font-bold text-slate-600 mb-1">خط العرض (Latitude)</label>
+            <input id="editLatInput" type="number" step="any" dir="ltr" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 text-left" />
+          </div>
+          <div>
+            <label for="editLngInput" class="block font-bold text-slate-600 mb-1">خط الطول (Longitude)</label>
+            <input id="editLngInput" type="number" step="any" dir="ltr" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 text-left" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btnSaveCoordsEdit" type="button" class="flex-1 bg-[#0d2b45] text-white font-black text-xs py-2.5 rounded-xl">حفظ</button>
+          <button id="btnCancelCoordsEdit" type="button" class="flex-1 bg-slate-100 text-slate-600 font-bold text-xs py-2.5 rounded-xl">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- نافذة التأكيد -->
+    <div id="confirmModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div id="confirmCard" class="w-full max-w-xs bg-white border border-slate-200 rounded-3xl p-5 space-y-4 text-center shadow-2xl transition-colors">
+        <h3 id="confirmTitle" class="text-base font-black text-[#0d2b45]">تأكيد</h3>
+        <p id="confirmMessage" class="text-xs font-bold text-slate-600 leading-relaxed"></p>
+        <div class="flex gap-2">
+          <button id="btnConfirmYes" type="button" class="flex-1 bg-rose-600 text-white font-black text-xs py-2.5 rounded-xl">نعم، متأكد</button>
+          <button id="btnConfirmNo" type="button" class="flex-1 bg-slate-100 text-slate-600 font-bold text-xs py-2.5 rounded-xl">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- رسالة تنبيه -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-[#0d2b45] text-white px-5 py-2.5 rounded-full text-xs font-extrabold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+      تم
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "store_attendance_data_v1";
+      const DEFAULT_STORE_LOCATION = { lat: 30.16288, lng: 31.64044 };
+      const CLOUD_DOC_ID = "store_attendance_v1";
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyDVvSMo8OMtz61wb4-STJ5di9sVGxUGnXY",
+        authDomain: "amir-salah-280c2.firebaseapp.com",
+        projectId: "amir-salah-280c2",
+        storageBucket: "amir-salah-280c2.firebasestorage.app",
+        messagingSenderId: "310957078486",
+        appId: "1:310957078486:web:f1b6d105e4b9a516d89677"
+      };
+
+      let storeLocation = { ...DEFAULT_STORE_LOCATION };
+      let allowedRadius = 50;
+      let isWatching = false;
+      let watchId = null;
+      let isCurrentlyInStore = false;
+      let logs = [];
+      let monthlySalary = 8500;
+      let workDaysPerMonth = 26;
+      let workHoursPerDay = 10;
+      let editingLogId = null;
+      let confirmAction = null;
+      let toastTimer = null;
+      let cloudDb = null;
+      let unsubscribeCloud = null;
+      let applyingRemote = false;
+
+      function setupAttendanceIcons() {
+        try {
+          const size = 180;
+          const c = document.createElement("canvas");
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext("2d");
+          if (!ctx) return;
+
+          ctx.fillStyle = "#0d2b45";
+          ctx.fillRect(0, 0, size, size);
+
+          ctx.fillStyle = "#e68a00";
+          ctx.beginPath();
+          ctx.arc(90, 74, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(58, 86);
+          ctx.lineTo(122, 86);
+          ctx.lineTo(90, 144);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#0d2b45";
+          ctx.beginPath();
+          ctx.arc(90, 74, 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          const pngUrl = c.toDataURL("image/png");
+          const fav = document.getElementById("faviconLink");
+          const apple = document.getElementById("appleTouchIconLink");
+          const manifest = document.getElementById("manifestLink");
+
+          if (fav) fav.href = pngUrl;
+          if (apple) apple.href = pngUrl;
+
+          if (manifest) {
+            const manifestObj = {
+              name: "نظام الدوام والحضور (GPS)",
+              short_name: "الدوام (GPS)",
+              start_url: "./",
+              display: "standalone",
+              background_color: "#0d2b45",
+              theme_color: "#0d2b45",
+              dir: "rtl",
+              lang: "ar",
+              icons: [{ src: pngUrl, sizes: "180x180", type: "image/png", purpose: "any maskable" }]
+            };
+            const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+            manifest.href = URL.createObjectURL(blob);
+          }
+        } catch (_) {}
+      }
+      setupAttendanceIcons();
+
+      const liveClock = document.getElementById("liveClock");
+      const liveDate = document.getElementById("liveDate");
+      const syncDot = document.getElementById("syncDot");
+      const syncStatus = document.getElementById("syncStatus");
+      const logsContainer = document.getElementById("logsContainer");
+      const toastEl = document.getElementById("toast");
+
+      const empNameInput = document.getElementById("empNameInput");
+      const radiusSelect = document.getElementById("radiusSelect");
+      const coordsText = document.getElementById("coordsText");
+      const storeSavedBadge = document.getElementById("storeSavedBadge");
+      const btnEditCoords = document.getElementById("btnEditCoords");
+      const btnSetStore = document.getElementById("btnSetStore");
+      const editCoordsModal = document.getElementById("editCoordsModal");
+      const editLatInput = document.getElementById("editLatInput");
+      const editLngInput = document.getElementById("editLngInput");
+      const distanceText = document.getElementById("distanceText");
+      const statusTitle = document.getElementById("statusTitle");
+      const statusDesc = document.getElementById("statusDesc");
+      const btnToggleWatch = document.getElementById("btnToggleWatch");
+      const btnManualCheck = document.getElementById("btnManualCheck");
+      const btnClearLog = document.getElementById("btnClearLog");
+
+      const monthlySalaryInput = document.getElementById("monthlySalaryInput");
+      const workDaysInput = document.getElementById("workDaysInput");
+      const workHoursInput = document.getElementById("workHoursInput");
+      const hourlyRateText = document.getElementById("hourlyRateText");
+      const dailyRateText = document.getElementById("dailyRateText");
+      const todayEarnedText = document.getElementById("todayEarnedText");
+      const totalWorkedHoursText = document.getElementById("totalWorkedHoursText");
+      const overtimeHoursText = document.getElementById("overtimeHoursText");
+      const earnedSoFarText = document.getElementById("earnedSoFarText");
+      const earnedSoFarSubText = document.getElementById("earnedSoFarSubText");
+      const liveSalaryBadge = document.getElementById("liveSalaryBadge");
+
+      const editLogModal = document.getElementById("editLogModal");
+      const editLogType = document.getElementById("editLogType");
+      const editLogDate = document.getElementById("editLogDate");
+      const editLogTime = document.getElementById("editLogTime");
+
+      const confirmModal = document.getElementById("confirmModal");
+      const confirmCard = document.getElementById("confirmCard");
+      const confirmTitle = document.getElementById("confirmTitle");
+      const confirmMessage = document.getElementById("confirmMessage");
+      const btnConfirmYes = document.getElementById("btnConfirmYes");
+      const btnConfirmNo = document.getElementById("btnConfirmNo");
+      const settingsPage = document.getElementById("settingsPage");
+
+      document.getElementById("btnOpenSettings").addEventListener("click", () => settingsPage.classList.remove("hidden"));
+      document.getElementById("btnCloseSettings").addEventListener("click", () => settingsPage.classList.add("hidden"));
+
+      function formatEnglishDate(dateObj) {
+        return dateObj.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const dayName = now.toLocaleDateString("ar-EG", { weekday: "short" });
+        const dateNum = formatEnglishDate(now);
+        liveClock.textContent = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+        liveDate.textContent = `${dayName} • ${dateNum}`;
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("opacity-0");
+        toastEl.classList.add("opacity-100");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("opacity-100");
+          toastEl.classList.add("opacity-0");
+        }, 2200);
+      }
+
+      function setSyncUI(online, label) {
+        syncDot.className = "w-2 h-2 rounded-full " + (online ? "bg-emerald-400" : "bg-amber-400");
+        syncStatus.textContent = label || (online ? "سحابي" : "محلي");
+      }
+
+      function saveData() {
+        const payload = {
+          storeLocation,
+          allowedRadius,
+          isCurrentlyInStore,
+          employee: empNameInput.value,
+          logs,
+          monthlySalary,
+          workDaysPerMonth,
+          workHoursPerDay,
+          updatedAt: Date.now()
+        };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+        if (cloudDb && !applyingRemote) {
+          cloudDb.collection("attendance_app").doc(CLOUD_DOC_ID).set(payload)
+            .then(() => setSyncUI(true, "سحابي • محفوظ"))
+            .catch(() => setSyncUI(false, "محلي"));
+        }
+      }
+
+      function applyDataObject(data) {
+        if (!data || typeof data !== "object") return;
+        if (data.storeLocation && typeof data.storeLocation.lat === "number") {
+          storeLocation = data.storeLocation;
+          coordsText.textContent = `Saved Store GPS: ${storeLocation.lat.toFixed(6)}, ${storeLocation.lng.toFixed(6)}`;
+          storeSavedBadge.textContent = "محفوظ ✓";
+        }
+        if (typeof data.allowedRadius === "number") {
+          allowedRadius = data.allowedRadius;
+          radiusSelect.value = String(allowedRadius);
+        }
+        if (typeof data.isCurrentlyInStore === "boolean") isCurrentlyInStore = data.isCurrentlyInStore;
+        if (typeof data.employee === "string") empNameInput.value = data.employee;
+        if (Array.isArray(data.logs)) logs = data.logs;
+        if (typeof data.monthlySalary === "number") {
+          monthlySalary = data.monthlySalary;
+          monthlySalaryInput.value = String(monthlySalary);
+        }
+        if (typeof data.workDaysPerMonth === "number") {
+          workDaysPerMonth = data.workDaysPerMonth;
+          workDaysInput.value = String(workDaysPerMonth);
+        }
+        if (typeof data.workHoursPerDay === "number") {
+          workHoursPerDay = data.workHoursPerDay;
+          workHoursInput.value = String(workHoursPerDay);
+        }
+      }
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) applyDataObject(JSON.parse(raw));
+        } catch (_) {}
+      }
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) return resolve();
+          const s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      function initCloudSync() {
+        if (!navigator.onLine) return setSyncUI(false, "محلي");
+        setSyncUI(false, "جاري الربط...");
+        loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
+          .then(() => loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"))
+          .then(() => {
+            if (!window.firebase.apps.length) window.firebase.initializeApp(FIREBASE_CONFIG);
+            cloudDb = window.firebase.firestore();
+            if (typeof unsubscribeCloud === "function") unsubscribeCloud();
+            unsubscribeCloud = cloudDb.collection("attendance_app").doc(CLOUD_DOC_ID)
+              .onSnapshot((snap) => {
+                if (!snap || !snap.exists) return saveData();
+                applyingRemote = true;
+                applyDataObject(snap.data() || {});
+                renderLogs();
+                updateSalaryCalc();
+                setSyncUI(true, "سحابي • محفوظ");
+                applyingRemote = false;
+              }, () => setSyncUI(false, "محلي"));
+          })
+          .catch(() => setSyncUI(false, "محلي"));
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        confirmTitle.textContent = title;
+        confirmMessage.textContent = message;
+        confirmAction = onConfirm;
+        confirmModal.classList.remove("hidden");
+      }
+      function closeConfirm() {
+        confirmModal.classList.add("hidden");
+        confirmAction = null;
+        confirmCard.className = "w-full max-w-xs bg-white border border-slate-200 rounded-3xl p-5 space-y-4 text-center shadow-2xl transition-colors";
+        confirmTitle.className = "text-base font-black text-[#0d2b45]";
+        confirmMessage.className = "text-xs font-bold text-slate-600 leading-relaxed";
+        btnConfirmNo.className = "flex-1 bg-slate-100 text-slate-600 font-bold text-xs py-2.5 rounded-xl";
+        btnConfirmYes.textContent = "نعم، متأكد";
+        btnConfirmYes.className = "flex-1 bg-rose-600 text-white font-black text-xs py-2.5 rounded-xl";
+      }
+      btnConfirmYes.addEventListener("click", () => { const fn = confirmAction; closeConfirm(); if (fn) fn(); });
+      btnConfirmNo.addEventListener("click", closeConfirm);
+
+      function formatDuration(hoursFloat) {
+        const totalMins = Math.max(0, Math.round(hoursFloat * 60));
+        return `${Math.floor(totalMins / 60)} س ${totalMins % 60} د`;
+      }
+
+      function toDateInputValue(item) {
+        const d = new Date(item.timestamp || Date.now());
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      function toTimeInputValue(item) {
+        const d = new Date(item.timestamp || Date.now());
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      }
+
+      function buildDateTimeFromInputs(dateVal, timeVal, fallbackMs) {
+        const fb = new Date(fallbackMs || Date.now());
+        const d = String(dateVal || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const t = String(timeVal || "").match(/^(\d{1,2}):(\d{2})/);
+        const dt = new Date(
+          d ? Number(d[1]) : fb.getFullYear(),
+          d ? Number(d[2]) - 1 : fb.getMonth(),
+          d ? Number(d[3]) : fb.getDate(),
+          t ? Number(t[1]) : fb.getHours(),
+          t ? Number(t[2]) : fb.getMinutes(),
+          0
+        );
+        const ts = Number.isNaN(dt.getTime()) ? (fallbackMs || Date.now()) : dt.getTime();
+        const finalDate = new Date(ts);
+        return {
+          timestamp: ts,
+          dateText: formatEnglishDate(finalDate),
+          timeText: finalDate.toLocaleTimeString("en-US", { hour12: true })
+        };
+      }
+
+      function computeWorkedSessions() {
+        const sorted = [...logs].filter((l) => typeof l.timestamp === "number").sort((a, b) => a.timestamp - b.timestamp);
+        const now = new Date();
+        const nowMs = now.getTime();
+        const todayStr = now.toDateString();
+
+        let totalAllMs = 0, todayMs = 0, openInMs = null;
+        const workedDaysSet = new Set();
+
+        sorted.forEach((l) => {
+          if (l.type === "in") {
+            if (openInMs === null) openInMs = l.timestamp;
+          } else if (l.type === "out" && openInMs !== null) {
+            const diff = Math.max(0, l.timestamp - openInMs);
+            totalAllMs += diff;
+            workedDaysSet.add(new Date(openInMs).toDateString());
+            if (new Date(openInMs).toDateString() === todayStr || new Date(l.timestamp).toDateString() === todayStr) todayMs += diff;
+            openInMs = null;
+          }
+        });
+
+        if (openInMs !== null) {
+          const liveDiff = Math.max(0, nowMs - openInMs);
+          totalAllMs += liveDiff;
+          workedDaysSet.add(new Date(openInMs).toDateString());
+          if (new Date(openInMs).toDateString() === todayStr) todayMs += liveDiff;
+        }
+        return {
+          totalHours: totalAllMs / 3600000,
+          todayHours: todayMs / 3600000,
+          workedDaysCount: workedDaysSet.size,
+          isLiveSession: openInMs !== null
+        };
+      }
+
+      function updateSalaryCalc() {
+        monthlySalary = Math.max(0, Number(monthlySalaryInput.value) || 0);
+        workDaysPerMonth = Math.max(1, Number(workDaysInput.value) || 26);
+        workHoursPerDay = Math.max(1, Number(workHoursInput.value) || 10);
+
+        const dailyRate = monthlySalary / workDaysPerMonth;
+        const hourlyRate = dailyRate / workHoursPerDay;
+        const sessions = computeWorkedSessions();
+        const expectedHoursForWorkedDays = sessions.workedDaysCount * workHoursPerDay;
+        const overtimeHours = Math.max(0, sessions.totalHours - expectedHoursForWorkedDays);
+        const earnedSoFar = sessions.totalHours * hourlyRate;
+
+        hourlyRateText.textContent = hourlyRate.toFixed(2);
+        dailyRateText.textContent = dailyRate.toFixed(2);
+        todayEarnedText.textContent = (sessions.todayHours * hourlyRate).toFixed(2);
+        totalWorkedHoursText.textContent = formatDuration(sessions.totalHours);
+        overtimeHoursText.textContent = formatDuration(overtimeHours);
+        earnedSoFarText.textContent = earnedSoFar.toFixed(2);
+        earnedSoFarSubText.textContent = `${sessions.workedDaysCount} يوم • ${formatDuration(sessions.totalHours)}`;
+        liveSalaryBadge.textContent = `تحديث: ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}`;
+      }
+
+      setInterval(updateSalaryCalc, 1000);
+      function handleSalarySettingsChange() {
+        updateSalaryCalc();
+        renderLogs();
+        saveData();
+      }
+      [monthlySalaryInput, workDaysInput, workHoursInput].forEach((inp) => {
+        inp.addEventListener("input", handleSalarySettingsChange);
+        inp.addEventListener("change", handleSalarySettingsChange);
+      });
+      empNameInput.addEventListener("input", saveData);
+
+      function getDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (v) => (v * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      }
+
+      function setStatusUI(state, title, desc) {
+        statusTitle.textContent = title;
+        statusDesc.textContent = desc;
+        void state;
+      }
+
+      function addAttendanceLog(type, distance, isAuto) {
+        const now = new Date();
+        logs.unshift({
+          id: Date.now(),
+          timestamp: now.getTime(),
+          type,
+          date: formatEnglishDate(now),
+          time: now.toLocaleTimeString("en-US", { hour12: true }),
+          distance,
+          auto: isAuto,
+          employee: (empNameInput.value || "موظف").trim()
+        });
+        saveData();
+        renderLogs();
+        updateSalaryCalc();
+        showToast(type === "in" ? "✅ تم تسجيل الحضور" : "👋 تم تسجيل الانصراف");
+      }
+
+      function renderLogs() {
+        if (!logs.length) {
+          logsContainer.innerHTML = `<div class="text-center text-slate-400 py-5 font-bold">لا توجد سجلات حضور بعد.</div>`;
+          return;
+        }
+        logsContainer.innerHTML = logs.map((item) => {
+          const isIn = item.type === "in";
+          const displayDate = item.timestamp ? formatEnglishDate(new Date(item.timestamp)) : item.date;
+          return `
+            <div class="p-3 rounded-2xl border ${isIn ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"} space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-black ${isIn ? "text-emerald-800" : "text-amber-900"}">${isIn ? "🟢 حضور" : "🟠 انصراف"} <span class="text-[10px] opacity-75">${item.auto ? "• تلقائي" : "• يدوي"}</span></div>
+                  <div class="text-[11px] text-slate-600 font-bold">${item.employee} • <span dir="ltr">${displayDate}</span></div>
+                </div>
+                <div class="text-left">
+                  <div class="font-black text-slate-800" dir="ltr">${item.time}</div>
+                  <div class="text-[10px] text-slate-500 font-bold">${item.distance !== null ? item.distance + " م" : "يدوي"}</div>
+                </div>
+              </div>
+              <div class="flex justify-end gap-2 pt-2 border-t border-black/10">
+                <button type="button" data-edit-id="${item.id}" class="text-[11px] font-extrabold text-[#0d2b45] bg-white border border-slate-300 px-3 py-1 rounded-lg">تعديل</button>
+                <button type="button" data-del-id="${item.id}" class="text-[11px] font-extrabold text-rose-600 bg-white border border-rose-200 px-3 py-1 rounded-lg">حذف</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      logsContainer.addEventListener("click", (e) => {
+        const editBtn = e.target.closest("[data-edit-id]");
+        if (editBtn) {
+          const item = logs.find((l) => l.id === Number(editBtn.dataset.editId));
+          if (!item) return;
+          editingLogId = item.id;
+          editLogType.value = item.type;
+          editLogDate.value = toDateInputValue(item);
+          editLogTime.value = toTimeInputValue(item);
+          editLogModal.classList.remove("hidden");
+          return;
+        }
+        const delBtn = e.target.closest("[data-del-id]");
+        if (delBtn) {
+          const id = Number(delBtn.dataset.delId);
+          openConfirm("تأكيد الحذف", "هل أنت متأكد من حذف هذا السجل نهائياً؟", () => {
+            logs = logs.filter((l) => l.id !== id);
+            saveData(); renderLogs(); updateSalaryCalc(); showToast("تم حذف السجل.");
+          });
+        }
+      });
+
+      document.getElementById("btnCancelLogEdit").addEventListener("click", () => { editLogModal.classList.add("hidden"); editingLogId = null; });
+      document.getElementById("btnSaveLogEdit").addEventListener("click", () => {
+        const idx = logs.findIndex((l) => l.id === editingLogId);
+        if (idx !== -1) {
+          const built = buildDateTimeFromInputs(editLogDate.value, editLogTime.value, logs[idx].timestamp);
+          logs[idx] = { ...logs[idx], type: editLogType.value, date: built.dateText, time: built.timeText, timestamp: built.timestamp };
+          logs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          saveData(); renderLogs(); updateSalaryCalc(); showToast("تم التعديل وإعادة الحساب.");
+        }
+        editLogModal.classList.add("hidden");
+        editingLogId = null;
+      });
+
+      btnSetStore.addEventListener("click", () => {
+        if (!navigator.geolocation) return showToast("المتصفح لا يدعم GPS");
+        openConfirm("تحديث الموقع المحفوظ", "هل أنت متأكد من تحديث إحداثيات الموقع المحفوظ فقط بـ GPS الحالي؟", () => {
+          navigator.geolocation.getCurrentPosition((pos) => {
+            storeLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            coordsText.textContent = `Saved Store GPS: ${storeLocation.lat.toFixed(6)}, ${storeLocation.lng.toFixed(6)}`;
+            storeSavedBadge.textContent = "محفوظ ✓";
+            saveData(); showToast("تم تحديث الموقع المحفوظ.");
+          }, () => showToast("تعذر تحديد الموقع"), { enableHighAccuracy: true, timeout: 10000 });
+        });
+      });
+
+      btnEditCoords.addEventListener("click", () => {
+        editLatInput.value = String(storeLocation.lat);
+        editLngInput.value = String(storeLocation.lng);
+        editCoordsModal.classList.remove("hidden");
+      });
+
+      document.getElementById("btnCancelCoordsEdit").addEventListener("click", () => {
+        editCoordsModal.classList.add("hidden");
+      });
+
+      document.getElementById("btnSaveCoordsEdit").addEventListener("click", () => {
+        const lat = Number(editLatInput.value);
+        const lng = Number(editLngInput.value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          return showToast("أدخل إحداثيات صحيحة");
+        }
+        storeLocation = { lat, lng };
+        coordsText.textContent = `Saved Store GPS: ${storeLocation.lat.toFixed(6)}, ${storeLocation.lng.toFixed(6)}`;
+        storeSavedBadge.textContent = "محفوظ ✓";
+        saveData();
+        editCoordsModal.classList.add("hidden");
+        showToast("تم تعديل بيانات الموقع المحفوظ.");
+      });
+
+      function startWatching() {
+        if (!navigator.geolocation) return showToast("المتصفح لا يدعم GPS");
+        isWatching = true;
+        btnToggleWatch.textContent = "⏹️ إيقاف المراقبة";
+        btnToggleWatch.className = "flex-1 bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-2xl text-xs shadow transition";
+        setStatusUI("outside", "جاري مراقبة موقعك...", "سيتم التسجيل تلقائياً عند الدخول أو الخروج");
+        watchId = navigator.geolocation.watchPosition((pos) => {
+          const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, storeLocation.lat, storeLocation.lng);
+          distanceText.textContent = `${dist} متر`;
+          if (dist <= allowedRadius) {
+            setStatusUI("inside", "أنت داخل المحل", `المسافة ${dist} متر`);
+            if (!isCurrentlyInStore) { isCurrentlyInStore = true; addAttendanceLog("in", dist, true); }
+          } else {
+            setStatusUI("outside", "أنت خارج المحل", `تبعد ${dist} متر`);
+            if (isCurrentlyInStore) { isCurrentlyInStore = false; addAttendanceLog("out", dist, true); }
+          }
+        }, () => showToast("فعّل الـ GPS"), { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+      }
+
+      function stopWatching() {
+        isWatching = false;
+        if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+        btnToggleWatch.textContent = "▶️ تشغيل المراقبة التلقائية";
+        btnToggleWatch.className = "flex-1 bg-[#0d2b45] hover:bg-[#163d5f] text-white font-black py-3 rounded-2xl text-xs shadow transition";
+        setStatusUI("idle", "المراقبة متوقفة", "اضغط تشغيل المراقبة التلقائية للبدء");
+      }
+
+      radiusSelect.addEventListener("change", () => { allowedRadius = Number(radiusSelect.value) || 50; saveData(); });
+      btnToggleWatch.addEventListener("click", () => {
+        if (!isWatching) {
+          startWatching();
+          return;
+        }
+        openConfirm("إيقاف المراقبة", "هل أنت متأكد من إيقاف المراقبة التلقائية للـ GPS؟", () => {
+          stopWatching();
+          showToast("تم إيقاف المراقبة.");
+        });
+      });
+      btnManualCheck.addEventListener("click", () => {
+        const nextType = isCurrentlyInStore ? "out" : "in";
+        const isGoingIn = nextType === "in";
+
+        openConfirm(
+          isGoingIn ? "تأكيد الحضور" : "تأكيد الانصراف",
+          isGoingIn ? "هل أنت متأكد من تسجيل حضورك يدوياً الآن؟" : "هل أنت متأكد من تسجيل انصرافك يدوياً الآن؟",
+          () => {
+            isCurrentlyInStore = isGoingIn;
+            addAttendanceLog(nextType, isCurrentlyInStore ? 0 : null, false);
+            setStatusUI(
+              isCurrentlyInStore ? "inside" : "outside",
+              isCurrentlyInStore ? "تم تسجيل الحضور يدوياً" : "تم تسجيل الانصراف يدوياً",
+              "راجع السجل بالأسفل."
+            );
+          }
+        );
+
+        btnConfirmYes.textContent = isGoingIn ? "حضور" : "انصراف";
+        if (isGoingIn) {
+          confirmCard.className = "w-full max-w-xs bg-[#16a34a] border-2 border-[#86efac] rounded-3xl p-5 space-y-4 text-center shadow-2xl transition-colors";
+          confirmTitle.className = "text-base font-black text-white";
+          confirmMessage.className = "text-xs font-bold text-emerald-50 leading-relaxed";
+          btnConfirmNo.className = "flex-1 bg-white/20 hover:bg-white/30 text-white font-bold text-xs py-2.5 rounded-xl";
+          btnConfirmYes.className = "flex-1 bg-white text-[#15803d] font-black text-xs py-2.5 rounded-xl shadow-md";
+        } else {
+          confirmCard.className = "w-full max-w-xs bg-[#f97316] border-2 border-[#fdba74] rounded-3xl p-5 space-y-4 text-center shadow-2xl transition-colors";
+          confirmTitle.className = "text-base font-black text-white";
+          confirmMessage.className = "text-xs font-bold text-orange-50 leading-relaxed";
+          btnConfirmNo.className = "flex-1 bg-white/20 hover:bg-white/30 text-white font-bold text-xs py-2.5 rounded-xl";
+          btnConfirmYes.className = "flex-1 bg-white text-[#c2410c] font-black text-xs py-2.5 rounded-xl shadow-md";
+        }
+      });
+      btnClearLog.addEventListener("click", () => {
+        if (!logs.length) return;
+        openConfirm("مسح السجل", `هل تريد مسح جميع السجلات (${logs.length})؟`, () => {
+          logs = []; isCurrentlyInStore = false; saveData(); renderLogs(); updateSalaryCalc(); showToast("تم مسح السجل.");
+        });
+      });
+
+      loadData();
+      renderLogs();
+      updateSalaryCalc();
+      initCloudSync();
+      window.addEventListener("online", initCloudSync);
+    })();
+  </script>
+</body>
+</html>
